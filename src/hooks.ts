@@ -14,6 +14,7 @@ import {
 } from "./modules/menu";
 import { editAction } from "./modules/edit";
 import { exportToFile, importFromFile } from "./modules/backup";
+import { hasLoadedLibraryView, insertMainWindowFTL } from "./utils/window";
 
 async function onStartup() {
   await Promise.all([
@@ -38,6 +39,7 @@ async function onStartup() {
   Zotero.PreferencePanes.register({
     pluginID: config.addonID,
     src: rootURI + "content/preferences.xhtml",
+    scripts: [rootURI + "content/preferences.js"],
     label: getString("prefs-title"),
     helpURL: homepage,
     image: rootURI + "content/icons/favicon.png",
@@ -51,23 +53,23 @@ async function onStartup() {
 
   initReaderAnnotationMenu();
 
+  addon.data.initialized = true;
+
   // Zotero only calls onMainWindowLoad for windows opened after startup.
   for (const win of Zotero.getMainWindows()) {
     insertMainWindowFTL(win);
   }
+  // Zotero calls onMainWindowLoad for the other windows once a library view
+  // loads in them, e.g., when a library tab opens in a reader-only window
   void runLifecycleActions(ActionEventTypes.programStartup, {}).then(() =>
     Promise.all(
-      Zotero.getMainWindows().map((win) =>
-        runLifecycleActions(ActionEventTypes.mainWindowLoad, { window: win }),
-      ),
+      Zotero.getMainWindows()
+        .filter((win) => hasLoadedLibraryView(win))
+        .map((win) =>
+          runLifecycleActions(ActionEventTypes.mainWindowLoad, { window: win }),
+        ),
     ),
   );
-}
-
-function insertMainWindowFTL(win: Window) {
-  // Make the menu l10n strings available to Zotero.MenuManager menus
-  // @ts-ignore - MozXULElement is not typed
-  win.MozXULElement.insertFTLIfNeeded(`${config.addonRef}-mainWindow.ftl`);
 }
 
 // Zotero awaits the window hooks serially across plugins, so never reject.

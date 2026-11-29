@@ -1,4 +1,4 @@
-import { getCurrentItems } from "../utils/items";
+import { getCurrentItemIDs } from "../utils/items";
 
 export { initShortcuts };
 
@@ -18,7 +18,7 @@ function initShortcuts() {
       return;
     ztoolkit.log("triggered", options.keyboard.getLocalized(), ev);
 
-    const itemIDs = await getCurrentItems(undefined, { asIDs: true });
+    const itemIDs = await getShortcutItemIDs(ev);
     // Trigger action for multiple items
     await addon.api.actionManager.dispatchActionByShortcut(options.keyboard, {
       itemIDs,
@@ -30,4 +30,27 @@ function initShortcuts() {
       });
     }
   });
+}
+
+/**
+ * Items in the window the key was pressed in, which isn't necessarily the
+ * most recently focused main window
+ */
+function getShortcutItemIDs(ev: KeyboardEvent) {
+  const target = ev.target as Node | null;
+  const doc = target?.ownerDocument ?? (target as Document | null);
+  // Readers are in iframes, so go up to their main window
+  const win = (doc?.defaultView as any)?.browsingContext?.topChromeWindow as
+    _ZoteroTypes.MainWindow | undefined;
+  if (!win) {
+    return getCurrentItemIDs();
+  }
+  if (win.Zotero_Tabs) {
+    return getCurrentItemIDs(win);
+  }
+  // A Zotero 10 reader window
+  const reader = Zotero.Reader._readers.find((r) => r._window === win);
+  return reader
+    ? getCurrentItemIDs(null, reader._instanceID)
+    : getCurrentItemIDs();
 }

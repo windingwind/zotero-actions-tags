@@ -399,7 +399,10 @@ function updateAction(action: ActionData, key?: string) {
   if (action.data.includes("getSelectedItems")) {
     Zotero.getMainWindow()?.alert(getString("message-save-action-warning"));
   }
-  key = key || `${Date.now()}-${Zotero.Users.getLocalUserKey()}`;
+  // The random part keeps actions added in the same millisecond apart
+  key =
+    key ||
+    `${Date.now()}-${Zotero.Users.getLocalUserKey()}-${Zotero.Utilities.randomString(8)}`;
   addon.data.actions.map.set(key, action);
   updateCachedActionKeys();
   addon.hooks.onMenuEvent("update");

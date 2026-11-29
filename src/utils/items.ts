@@ -1,113 +1,122 @@
 import { ActionShowInMenu } from "./actions";
+import { hasLibraryView } from "./window";
 
-export { getCurrentItems, getItemIDsByKey };
+export {
+  getCurrentItemIDs,
+  getMenuContextItemIDs,
+  getMenuContextCollections,
+  getItemIDsByKey,
+};
+export type { MenuContext };
 
-async function getCurrentItems(
-  type?: ActionShowInMenu,
-  extraData?: {
-    readerID?: string;
-  },
-): Promise<Zotero.Item[]>;
+interface CollectionTreeRow {
+  ref?: { libraryID?: number };
+  isCollection(): boolean;
+}
 
-async function getCurrentItems(
-  type?: ActionShowInMenu,
-  extraData?: {
-    readerID?: string;
-    asIDs: true;
-  },
-): Promise<number[]>;
+/**
+ * The context Zotero.MenuManager passes to menu callbacks
+ */
+interface MenuContext {
+  items?: (Zotero.Item | false)[];
+  collectionTreeRows?: CollectionTreeRow[];
+  tabType?: string;
+  tabID?: string;
+  menuElem?: Element;
+}
 
-async function getCurrentItems(
-  type?: ActionShowInMenu,
-  extraData?: {
-    readerID?: string;
-    asIDs?: boolean;
-  },
-): Promise<Zotero.Item[] | number[]> {
-  const asIDs = !!extraData?.asIDs;
-  let items = [] as Zotero.Item[] | number[];
-  if (!type || type === "tools") {
-    type = getCurrentTargetType();
+/**
+ * IDs of the items being worked on in a main window: the selected items in a
+ * library tab, or the selected annotations (else the item) in a reader tab
+ * @param win Defaults to the most recently focused main window
+ * @param readerID Reader to use instead of the window's selected tab
+ */
+async function getCurrentItemIDs(
+  win: _ZoteroTypes.MainWindow | null = Zotero.getMainWindow(),
+  readerID?: string,
+): Promise<number[]> {
+  if (readerID) {
+    const reader = Zotero.Reader._readers.find(
+      (r) => r._instanceID === readerID,
+    );
+    if (!reader) {
+      throw new Error(`Reader ${readerID} not found in getCurrentItemIDs()`);
+    }
+    return getReaderItemIDs(reader);
   }
-  switch (type) {
-    case "item": {
-      // Stupid but for type inference
-      items = asIDs
-        ? (Zotero.getActiveZoteroPane()?.getSelectedItems(true) ?? [])
-        : (Zotero.getActiveZoteroPane()?.getSelectedItems(false) ?? []);
-      break;
+  const tabs = win?.Zotero_Tabs;
+  if (tabs?.selectedType === "reader") {
+    const reader = Zotero.Reader.getByTabID(tabs.selectedID);
+    if (!reader) {
+      throw new Error(
+        `Reader of tab ${tabs.selectedID} not found in getCurrentItemIDs()`,
+      );
     }
-    case "collection": {
-      const collections: Zotero.Collection[] | undefined =
-        Zotero.getActiveZoteroPane()?.getSelectedCollections();
-      if (collections?.length) {
-        items = asIDs
-          ? [...new Set(collections.map((c) => c.getChildItems(true)).flat())]
-          : [...new Set(collections.map((c) => c.getChildItems(false)).flat())];
-      } else {
-        const libraryIDs: number[] =
-          Zotero.getActiveZoteroPane()?.getSelectedLibraryIDs() ?? [];
-        if (libraryIDs.length > 0) {
-          items = asIDs
-            ? (
-                await Promise.all(
-                  libraryIDs.map((libraryID) =>
-                    Zotero.Items.getAll(libraryID, false, false, true),
-                  ),
-                )
-              ).flat()
-            : (
-                await Promise.all(
-                  libraryIDs.map((libraryID) =>
-                    Zotero.Items.getAll(libraryID, false, false, false),
-                  ),
-                )
-              ).flat();
-        }
-      }
-      break;
-    }
-    case "reader": {
-      let reader: _ZoteroTypes.ReaderInstance;
-      if (extraData?.readerID) {
-        const _reader = Zotero.Reader._readers.find(
-          (r) => r._instanceID === extraData.readerID,
-        );
-        if (!_reader) {
-          throw new Error(
-            `Reader ${extraData.readerID} not found in getCurrentItems()`,
-          );
-        }
-        reader = _reader;
-      } else {
-        const _reader = Zotero.Reader.getByTabID(Zotero_Tabs.selectedID);
-        if (!_reader) {
-          throw new Error(
-            `Reader of tab ${Zotero_Tabs.selectedID} not found in getCurrentItems()`,
-          );
-        }
-        reader = _reader;
-      }
-      const annotationIDs =
-        // @ts-ignore TODO: update types
-        reader?._internalReader._lastView._selectedAnnotationIDs as string[];
-      if (annotationIDs?.length) {
-        for (const key of annotationIDs) {
-          const item = Zotero.Items.getByLibraryAndKey(
-            reader._item.libraryID,
-            key,
-          ) as Zotero.Item;
-          if (!item) continue;
-          items.push((asIDs ? item.id : item) as Zotero.Item & number);
-        }
-      } else {
-        items = [asIDs ? reader._item.id : reader._item] as Zotero.Item[] &
-          number[];
-      }
-      break;
+    return getReaderItemIDs(reader);
+  }
+  if (!hasLibraryView(win)) {
+    return [];
+  }
+  return win!.ZoteroPane.getSelectedItems(true);
+}
+
+async function getMenuContextItemIDs(
+  type: ActionShowInMenu,
+  context: MenuContext,
+): Promise<number[]> {
+  if (type === "collection") {
+    return getCollectionRowsItemIDs(context.collectionTreeRows || []);
+  }
+  if (type === "tools" && context.tabType === "reader" && context.tabID) {
+    const reader = Zotero.Reader.getByTabID(context.tabID);
+    if (reader) {
+      return getReaderItemIDs(reader);
     }
   }
-  return items;
+  return (context.items || [])
+    .filter((item): item is Zotero.Item => !!item)
+    .map((item) => item.id);
+}
+
+function getMenuContextCollections(context: MenuContext) {
+  return (context.collectionTreeRows || [])
+    .filter((row) => row.isCollection())
+    .map((row) => row.ref as unknown as Zotero.Collection);
+}
+
+/**
+ * Items in the selected collections, or else in the libraries of the selected rows
+ */
+async function getCollectionRowsItemIDs(rows: CollectionTreeRow[]) {
+  const collections = getMenuContextCollections({ collectionTreeRows: rows });
+  if (collections.length) {
+    return [...new Set(collections.flatMap((c) => c.getChildItems(true)))];
+  }
+  const libraryIDs = [
+    ...new Set(
+      rows
+        .map((row) => row.ref?.libraryID)
+        .filter((id): id is number => typeof id === "number"),
+    ),
+  ];
+  const itemIDs = await Promise.all(
+    libraryIDs.map(
+      (libraryID) =>
+        Zotero.Items.getAll(libraryID, false, false, true) as Promise<number[]>,
+    ),
+  );
+  return itemIDs.flat();
+}
+
+function getReaderItemIDs(reader: _ZoteroTypes.ReaderInstance): number[] {
+  const annotationKeys =
+    // @ts-ignore TODO: update types
+    reader._internalReader?._lastView?._selectedAnnotationIDs as
+      string[] | undefined;
+  if (annotationKeys?.length) {
+    return getItemIDsByKey(reader._item.libraryID, ...annotationKeys);
+  }
+  return [reader._item.id];
 }
 
 function getItemIDsByKey(libraryID: number, ...keys: string[]) {
@@ -119,17 +128,4 @@ function getItemIDsByKey(libraryID: number, ...keys: string[]) {
     }
   }
   return itemIDs;
-}
-
-function getCurrentTargetType() {
-  switch (Zotero_Tabs.selectedType) {
-    case "library": {
-      return "item";
-    }
-    case "reader": {
-      return "reader";
-    }
-    default:
-      return "item";
-  }
 }

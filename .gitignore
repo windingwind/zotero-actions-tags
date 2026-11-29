@@ -7,3 +7,4 @@ zotero-cmd.json
 tsconfig.tsbuildinfo
 .DS_Store
 .env
+.scaffold

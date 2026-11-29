@@ -18,6 +18,15 @@ export default defineConfig({
     asProxy: false,
   },
 
+  test: {
+    entries: ["test"],
+    prefs: {
+      // Action result popups would pile up during tests
+      [`${pkg.config.prefsPrefix}.showPopup`]: false,
+    },
+    waitForPlugin: `() => !!Zotero.${pkg.config.addonInstance}?.data.initialized`,
+  },
+
   build: {
     assets: ["addon/**/*.*"],
     define: {

@@ -116,19 +116,19 @@ An action has the following settings:
 <details style="text-indent: 4em">
 <summary>Show supported events</summary>
 
-| Event                   | Description                                               |
-| ----------------------- | --------------------------------------------------------- |
-| `createItem`            | Triggered when an item is created.                        |
-| `openFile`              | Triggered when an item is opened.                         |
-| `closeTab`              | Triggered when an item is closed.                         |
-| `createAnnotation`      | Triggered when an annotation is created.                  |
-| `createNote`            | Triggered when a note is created.                         |
-| `appendAnnotation`      | Triggered when an annotation is appended to target item.  |
-| `appendNote`            | Triggered when a note is appended to target item.         |
-| `changeAnnotationColor` | Triggered when an annotation's color is changed.          |
-| `programStartup`        | Triggered when the Zotero client (or this plugin) starts. |
-| `mainWindowLoad`        | Triggered when the main window is loaded.                 |
-| `mainWindowUnload`      | Triggered when the main window is unloaded (closed).      |
+| Event                   | Description                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createItem`            | Triggered when an item is created.                                                                                                                 |
+| `openFile`              | Triggered when an item is opened.                                                                                                                  |
+| `closeTab`              | Triggered when an item is closed.                                                                                                                  |
+| `createAnnotation`      | Triggered when an annotation is created.                                                                                                           |
+| `createNote`            | Triggered when a note is created.                                                                                                                  |
+| `appendAnnotation`      | Triggered when an annotation is appended to target item.                                                                                           |
+| `appendNote`            | Triggered when a note is appended to target item.                                                                                                  |
+| `changeAnnotationColor` | Triggered when an annotation's color is changed.                                                                                                   |
+| `programStartup`        | Triggered when the Zotero client (or this plugin) starts.                                                                                          |
+| `mainWindowLoad`        | Triggered when a main window's first library view loads.                                                                                           |
+| `mainWindowUnload`      | Triggered when a main window's last library view goes away or the window closes. In Zotero 11, a window can go through load/unload more than once. |
 
 </details>
 

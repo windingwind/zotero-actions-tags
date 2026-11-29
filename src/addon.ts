@@ -12,6 +12,7 @@ import { config } from "../package.json";
 class Addon {
   public data: {
     alive: boolean;
+    initialized: boolean;
     // Env type, see build.js
     env: "development" | "production";
     config: typeof config;
@@ -49,6 +50,7 @@ class Addon {
   constructor() {
     this.data = {
       alive: true,
+      initialized: false,
       env: __env__,
       config,
       ztoolkit: createZToolkit(),

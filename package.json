@@ -15,7 +15,7 @@
     "build": "tsc --noEmit && zotero-plugin build",
     "release": "zotero-plugin release",
     "lint": "prettier --write . && eslint . --fix",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "zotero-plugin test",
     "update-deps": "npm update --save"
   },
   "repository": {
@@ -33,7 +33,9 @@
     "zotero-plugin-toolkit": "^6.0.0"
   },
   "devDependencies": {
+    "@types/chai": "^4.3.20",
     "@types/js-yaml": "^4.0.9",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^20.19.43",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -42,6 +44,7 @@
     "cross-env": "^7.0.3",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.2",
+    "mocha": "^10.8.2",
     "prettier": "^3.9.10",
     "typescript": "^5.9.3",
     "zotero-plugin-scaffold": "^0.8.8",

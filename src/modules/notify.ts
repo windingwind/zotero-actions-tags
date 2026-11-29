@@ -1,5 +1,5 @@
 import { ActionEventTypes } from "../utils/actions";
-import { recordTabStatus } from "./tabs";
+import { getClosedItemIDs, recordTabStatus } from "./tabs";
 
 export { initNotifierObserver };
 
@@ -115,12 +115,8 @@ async function onNotify(
     return;
   }
   if (event == "close" && type == "tab") {
-    const itemIDs = ids
-      .map((id) => addon.data.tabStatus.get(id as string))
-      .filter((id) => id);
-    const parentItems = Zotero.Items.getTopLevel(
-      Zotero.Items.get(itemIDs as number[]),
-    );
+    const itemIDs = await getClosedItemIDs(ids as string[], extraData);
+    const parentItems = Zotero.Items.getTopLevel(Zotero.Items.get(itemIDs));
     for (const item of parentItems) {
       await addon.api.actionManager.dispatchActionByEvent(
         ActionEventTypes.closeTab,

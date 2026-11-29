@@ -3,8 +3,15 @@ import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import { getPref } from "../utils/prefs";
 import { ActionData, ActionShowInMenu } from "../utils/actions";
-import { getCurrentItems, getItemIDsByKey } from "../utils/items";
+import {
+  getCurrentItemIDs,
+  getItemIDsByKey,
+  getMenuContextCollections,
+  getMenuContextItemIDs,
+  MenuContext,
+} from "../utils/items";
 import { getIcon } from "../utils/icon";
+import { insertMainWindowFTL } from "../utils/window";
 
 export {
   initItemMenus,
@@ -48,17 +55,21 @@ function registerItemMenu(
   type: "item" | "collection" | "tools",
 ) {
   const menus: _ZoteroTypes.MenuManager.MenuData[] = getActionsByMenu(type).map(
-    (action) => ({
+    (action): _ZoteroTypes.MenuManager.MenuData => ({
       menuType: "menuitem",
       l10nID: `${config.addonRef}-menupopup-item`,
-      l10nArgs: {
+      // @ts-expect-error - zotero-types still has the deprecated object type
+      l10nArgs: JSON.stringify({
         label: action.menu + (action.shortcut ? ` (${action.shortcut})` : ""),
-      },
-      onCommand: () => {
+      }),
+      onCommand: (_ev, context) => {
+        const menuContext = context as unknown as MenuContext;
         triggerMenuCommand(
           action.key,
-          () => getCurrentItems(type, { asIDs: true }),
-          type === "collection",
+          () => getMenuContextItemIDs(type, menuContext),
+          type === "collection"
+            ? getMenuContextCollections(menuContext)
+            : undefined,
         );
       },
     }),
@@ -86,6 +97,10 @@ function registerItemMenu(
         menuType: "submenu",
         l10nID: `${config.addonRef}-menupopup-menu`,
         icon: `chrome://${config.addonRef}/content/icons/favicon.png`,
+        // Windows without a library view never get onMainWindowLoad
+        onShowing: (_ev, context) => {
+          insertMainWindowFTL(context.menuElem?.ownerDocument.defaultView);
+        },
         menus,
       },
     ],
@@ -274,14 +289,11 @@ function buildItemMenu(
             {
               type: "command",
               listener: (event) => {
-                triggerMenuCommand(
-                  action.key,
-                  () =>
-                    getCurrentItems(target, {
-                      asIDs: true,
-                      readerID: extraData?.readerID,
-                    }),
-                  target === "collection",
+                triggerMenuCommand(action.key, () =>
+                  getCurrentItemIDs(
+                    win as _ZoteroTypes.MainWindow,
+                    extraData?.readerID,
+                  ),
                 );
               },
             },
@@ -324,17 +336,13 @@ function getActionsByMenu(target: ActionShowInMenu) {
 async function triggerMenuCommand(
   key: string,
   getItemIDs: () => number[] | Promise<number[]>,
-  withCollection: boolean = false,
+  selectedCollections?: Zotero.Collection[],
 ) {
   const itemIDs = await getItemIDs();
-  let collections: Zotero.Collection[] | undefined = undefined;
-  if (withCollection) {
-    const selected = Zotero.getActiveZoteroPane()?.getSelectedCollections();
-    // Keep undefined when the selection is not a collection
-    if (selected?.length) {
-      collections = selected;
-    }
-  }
+  // Keep undefined when the selection is not a collection
+  const collections = selectedCollections?.length
+    ? selectedCollections
+    : undefined;
 
   // Trigger action for all items
   await addon.api.actionManager.dispatchActionByKey(key, {
